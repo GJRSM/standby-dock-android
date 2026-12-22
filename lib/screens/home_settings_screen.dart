@@ -61,7 +61,7 @@ class HomeSettingsScreen extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  'v1.5.1 • By Gaurav Raj (@GJRSM)',
+                                  'v1.6.0 • Live Media Art & Sync',
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     color: theme.secondaryText,
@@ -510,6 +510,14 @@ class HomeSettingsScreen extends StatelessWidget {
                                       controller.requestPermission('overlay'),
                                 ),
                                 _PermissionRow(
+                                  title: 'Notification Listener (Live Media)',
+                                  subtitle: 'Spotify / YT Music album art, title, synced timeline & seek',
+                                  granted: perms.notificationListenerGranted,
+                                  theme: theme,
+                                  onTap: () => controller
+                                      .requestPermission('notification_listener'),
+                                ),
+                                _PermissionRow(
                                   title: 'Calendar Access',
                                   subtitle: 'Optional: sync read-only device agenda events',
                                   granted: perms.calendarGranted,
@@ -535,7 +543,7 @@ class HomeSettingsScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  '100% offline • Zero internet & zero notification-reading permissions.',
+                                  '100% offline • Zero internet permission — reads media sessions locally.',
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     color: theme.breakAccent,

@@ -8,9 +8,10 @@ import '../core/dock_controller.dart';
 import 'glass_tap_scale.dart';
 import 'liquid_glass_container.dart';
 
-/// Spacious full-bleed Now Playing deck with zero-permission AudioManager
-/// media keys and 4 switchable timeline styles: Apple Bar, Waveform,
-/// Mirror Wave, and Dot Line.
+/// Full-bleed Now Playing deck wired directly to Android's MediaSessionManager
+/// via StandByMediaListener: live album art cover, track title/artist/album,
+/// real synced timeline seeking, and 4 switchable styles (Apple Bar, Waveform,
+/// Mirror Wave, Dot Line).
 class MediaPlayerWidget extends StatefulWidget {
   const MediaPlayerWidget({
     super.key,
@@ -25,33 +26,33 @@ class MediaPlayerWidget extends StatefulWidget {
 
 class _MediaPlayerWidgetState extends State<MediaPlayerWidget> {
   Timer? _timer;
-  double _progress = 0.28;
   bool _dragging = false;
-  int _elapsedSec = 68;
-  final int _totalSec = 240;
+  double _dragProgress = 0;
+  int _displayPosMs = 0;
+  String _lastSeedKey = '';
+  List<double> _waveBars = const [];
   int _eqTick = 0;
-
-  late final List<double> _waveBars = List.generate(42, (i) {
-    final env = 0.42 + 0.58 * math.sin((i / 41) * math.pi);
-    final rng = math.Random(42 + i * 17);
-    return ((0.25 + rng.nextDouble() * 0.75) * env).clamp(0.18, 1.0);
-  });
 
   @override
   void initState() {
     super.initState();
+    _syncFromMedia();
     _timer = Timer.periodic(const Duration(milliseconds: 500), (_) {
       if (!mounted) return;
-      if (widget.controller.mediaPlaying && !_dragging) {
+      final media = widget.controller.media;
+      if (media.isPlaying && !_dragging) {
         setState(() {
           _eqTick++;
-          if (_eqTick.isEven) {
-            _elapsedSec = (_elapsedSec + 1) % _totalSec;
-            _progress = (_elapsedSec / _totalSec).clamp(0.0, 1.0);
-          }
+          _displayPosMs = media.currentEstimatedPositionMs();
         });
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant MediaPlayerWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncFromMedia();
   }
 
   @override
@@ -60,45 +61,77 @@ class _MediaPlayerWidgetState extends State<MediaPlayerWidget> {
     super.dispose();
   }
 
-  String _fmt(int sec) {
-    final m = sec ~/ 60;
-    final s = sec % 60;
+  void _syncFromMedia() {
+    final media = widget.controller.media;
+    final seedKey = '${media.title}|${media.artist}|${media.durationMs}';
+    if (seedKey != _lastSeedKey || _waveBars.isEmpty) {
+      _lastSeedKey = seedKey;
+      _waveBars = _buildWaveBars(seedKey, 42);
+    }
+    if (!_dragging) {
+      _displayPosMs = media.currentEstimatedPositionMs();
+    }
+  }
+
+  List<double> _buildWaveBars(String seedText, int count) {
+    var seed = 0x5A17;
+    for (final code in seedText.codeUnits) {
+      seed = ((seed * 31) + code) & 0x7FFFFFFF;
+    }
+    final rng = math.Random(seed);
+    return List.generate(count, (i) {
+      final env = 0.42 + 0.58 * math.sin((i / (count - 1)) * math.pi);
+      return ((0.24 + rng.nextDouble() * 0.76) * env).clamp(0.18, 1.0);
+    });
+  }
+
+  String _fmtMs(int ms) {
+    if (ms <= 0) return '0:00';
+    final totalSec = ms ~/ 1000;
+    final m = totalSec ~/ 60;
+    final s = totalSec % 60;
     return '$m:${s.toString().padLeft(2, '0')}';
   }
 
   void _scrub(double frac, {required bool commit}) {
+    final media = widget.controller.media;
     final clamped = frac.clamp(0.0, 1.0);
-    final oldProg = _progress;
+    final durationMs = media.durationMs;
+    if (durationMs <= 0) return;
+    final targetMs = (clamped * durationMs).round();
     setState(() {
       _dragging = !commit;
-      _progress = clamped;
-      _elapsedSec = (clamped * _totalSec).round();
+      _dragProgress = clamped;
+      _displayPosMs = targetMs;
     });
     if (commit) {
       HapticFeedback.selectionClick();
-      if (clamped > oldProg + 0.04) {
-        widget.controller.mediaFastForward();
-      } else if (clamped < oldProg - 0.04) {
-        widget.controller.mediaRewind();
-      }
+      widget.controller.mediaSeekTo(targetMs);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    _syncFromMedia();
     final controller = widget.controller;
     final theme = controller.theme;
-    final playing = controller.mediaPlaying;
+    final media = controller.media;
     final style = controller.timelineStyle;
+    final hasAccess = controller.permissions.notificationListenerGranted;
+
+    final durationMs = media.durationMs;
+    final progress = _dragging
+        ? _dragProgress
+        : (durationMs > 0 ? (_displayPosMs / durationMs).clamp(0.0, 1.0) : 0.0);
 
     return LiquidGlassContainer(
       theme: theme,
-      accentGlow: playing ? theme.accent : null,
-      padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
+      accentGlow: media.isPlaying ? theme.accent : null,
+      padding: const EdgeInsets.fromLTRB(20, 15, 20, 15),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Top header rail with one-tap timeline style switcher
+          // Top header rail with source badge + timeline style switcher
           Row(
             children: [
               Icon(Icons.graphic_eq_rounded, size: 15, color: theme.accent),
@@ -108,11 +141,47 @@ class _MediaPlayerWidgetState extends State<MediaPlayerWidget> {
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 2.0,
+                  letterSpacing: 1.9,
                   color: theme.accent,
                 ),
               ),
+              if (hasAccess && media.appLabel.isNotEmpty) ...[
+                const SizedBox(width: 7),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    media.appLabel,
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                      color: theme.accent,
+                    ),
+                  ),
+                ),
+              ],
               const Spacer(),
+              if (hasAccess)
+                GlassTapScale(
+                  onTap: () {
+                    controller.hapticTap();
+                    controller.mediaRefresh();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Icon(
+                      Icons.sync_rounded,
+                      size: 15,
+                      color: theme.secondaryText,
+                    ),
+                  ),
+                ),
               GlassTapScale(
                 onTap: () {
                   controller.hapticTap();
@@ -160,197 +229,304 @@ class _MediaPlayerWidgetState extends State<MediaPlayerWidget> {
               ),
             ],
           ),
-          // Centered hero display occupying the slideshow card
+          // Center hero area
           Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedScale(
-                  scale: playing ? 1.04 : 0.96,
-                  duration: const Duration(milliseconds: 380),
-                  curve: Curves.easeOutBack,
-                  child: Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: theme.accent.withValues(alpha: playing ? 0.16 : 0.08),
-                      border: Border.all(
-                        color: theme.accent.withValues(alpha: playing ? 0.55 : 0.25),
+            child: !hasAccess
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.album_rounded,
+                        size: 40,
+                        color: theme.accent.withValues(alpha: 0.72),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Connect Live Media Access',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'serif',
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: theme.primaryText,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Enable StandBy Media Controller in Notification Access for live album art, song title, synced timeline & seek.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: theme.secondaryText,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      GlassTapScale(
+                        onTap: () => controller
+                            .requestPermission('notification_listener'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.accent,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Text(
+                            'Grant Media Access',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: theme.background,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      // Crisp live Album Art Cover
+                      AnimatedScale(
+                        scale: media.isPlaying ? 1.0 : 0.94,
+                        duration: const Duration(milliseconds: 360),
+                        curve: Curves.easeOutBack,
+                        child: Container(
+                          width: 96,
+                          height: 96,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(18),
+                            color: Colors.white.withValues(alpha: 0.06),
+                            border: Border.all(
+                              color: theme.surfaceBorder.withValues(alpha: 0.55),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.42),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(17),
+                            child: media.artworkBytes != null
+                                ? Image.memory(
+                                    media.artworkBytes!,
+                                    fit: BoxFit.cover,
+                                    gaplessPlayback: true,
+                                  )
+                                : Icon(
+                                    media.isPlaying
+                                        ? Icons.music_note_rounded
+                                        : Icons.album_rounded,
+                                    size: 44,
+                                    color: theme.accent.withValues(alpha: 0.65),
+                                  ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              media.hasSession && media.title.isNotEmpty
+                                  ? media.title
+                                  : 'No active track',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'serif',
+                                fontSize: 19,
+                                height: 1.18,
+                                fontWeight: FontWeight.w600,
+                                color: theme.primaryText,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              media.hasSession && media.artist.isNotEmpty
+                                  ? media.artist
+                                  : 'Play music in Spotify or YouTube Music',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                color: theme.accentSecondary,
+                              ),
+                            ),
+                            if (media.album.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                media.album,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: theme.secondaryText.withValues(alpha: 0.78),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+          // Full-width real synced timeline & transport controls
+          if (hasAccess) ...[
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (d) =>
+                      _scrub(d.localPosition.dx / width, commit: true),
+                  onHorizontalDragStart: (d) =>
+                      _scrub(d.localPosition.dx / width, commit: false),
+                  onHorizontalDragUpdate: (d) =>
+                      _scrub(d.localPosition.dx / width, commit: false),
+                  onHorizontalDragEnd: (_) => _scrub(_dragProgress, commit: true),
+                  child: SizedBox(
+                    height: 38,
+                    width: double.infinity,
+                    child: CustomPaint(
+                      painter: _TimelinePainter(
+                        style: style,
+                        bars: _waveBars,
+                        progress: progress,
+                        playedColor: theme.accent,
+                        unplayedColor:
+                            theme.secondaryText.withValues(alpha: 0.24),
+                        playheadColor: theme.primaryText,
+                        pulsePhase: _eqTick * 0.65,
+                        active: media.isPlaying || _dragging,
+                        dragging: _dragging,
                       ),
                     ),
-                    child: Icon(
-                      playing ? Icons.music_note_rounded : Icons.album_rounded,
-                      size: 28,
-                      color: theme.accent,
-                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 1),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _fmtMs(_displayPosMs),
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: _dragging ? theme.accent : theme.secondaryText,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-                const SizedBox(height: 10),
                 Text(
-                  playing ? 'Playing on Device' : 'Media Deck Ready',
-                  textAlign: TextAlign.center,
+                  durationMs > 0
+                      ? (_dragging ? 'SEEKING' : style.label.toUpperCase())
+                      : 'LIVE',
                   style: TextStyle(
-                    fontFamily: 'serif',
-                    fontSize: 19,
+                    fontSize: 8.5,
+                    letterSpacing: 1.5,
+                    color: theme.secondaryText.withValues(alpha: 0.58),
+                  ),
+                ),
+                Text(
+                  durationMs > 0 ? _fmtMs(durationMs) : '--:--',
+                  style: TextStyle(
+                    fontSize: 10.5,
                     fontWeight: FontWeight.w600,
+                    color: theme.secondaryText,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                GlassTapScale(
+                  onTap: () {
+                    controller.hapticTap();
+                    controller.mediaRewind();
+                  },
+                  child: Icon(
+                    Icons.replay_10_rounded,
+                    size: 24,
+                    color: theme.secondaryText,
+                  ),
+                ),
+                GlassTapScale(
+                  onTap: () {
+                    controller.hapticTap();
+                    controller.mediaPrevious();
+                  },
+                  child: Icon(
+                    Icons.skip_previous_rounded,
+                    size: 32,
                     color: theme.primaryText,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'Spotify • YouTube Music • System Audio',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 10.5,
+                GlassTapScale(
+                  onTap: () {
+                    controller.hapticTap();
+                    controller.mediaPlayPause();
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: theme.accent,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: theme.accent.withValues(alpha: 0.28),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      media.isPlaying
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                      size: 32,
+                      color: theme.background,
+                    ),
+                  ),
+                ),
+                GlassTapScale(
+                  onTap: () {
+                    controller.hapticTap();
+                    controller.mediaNext();
+                  },
+                  child: Icon(
+                    Icons.skip_next_rounded,
+                    size: 32,
+                    color: theme.primaryText,
+                  ),
+                ),
+                GlassTapScale(
+                  onTap: () {
+                    controller.hapticTap();
+                    controller.mediaFastForward();
+                  },
+                  child: Icon(
+                    Icons.forward_10_rounded,
+                    size: 24,
                     color: theme.secondaryText,
                   ),
                 ),
               ],
             ),
-          ),
-          // Full-width interactive timeline (4 styles)
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth;
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapDown: (d) => _scrub(d.localPosition.dx / width, commit: true),
-                onHorizontalDragStart: (d) => _scrub(d.localPosition.dx / width, commit: false),
-                onHorizontalDragUpdate: (d) => _scrub(d.localPosition.dx / width, commit: false),
-                onHorizontalDragEnd: (_) => _scrub(_progress, commit: true),
-                child: SizedBox(
-                  height: 44,
-                  width: double.infinity,
-                  child: CustomPaint(
-                    painter: _TimelinePainter(
-                      style: style,
-                      bars: _waveBars,
-                      progress: _progress,
-                      playedColor: theme.accent,
-                      unplayedColor: theme.secondaryText.withValues(alpha: 0.24),
-                      playheadColor: theme.primaryText,
-                      pulsePhase: _eqTick * 0.65,
-                      active: playing || _dragging,
-                      dragging: _dragging,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 2),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                _fmt(_elapsedSec),
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  color: _dragging ? theme.accent : theme.secondaryText,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              Text(
-                _dragging ? 'SEEKING' : style.label.toUpperCase(),
-                style: TextStyle(
-                  fontSize: 8.5,
-                  letterSpacing: 1.5,
-                  color: theme.secondaryText.withValues(alpha: 0.58),
-                ),
-              ),
-              Text(
-                _fmt(_totalSec),
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: theme.secondaryText,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          // Full-width centered spacious transport bar
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              GlassTapScale(
-                onTap: () {
-                  controller.hapticTap();
-                  controller.mediaRewind();
-                },
-                child: Icon(
-                  Icons.replay_10_rounded,
-                  size: 24,
-                  color: theme.secondaryText,
-                ),
-              ),
-              GlassTapScale(
-                onTap: () {
-                  controller.hapticTap();
-                  controller.mediaPrevious();
-                },
-                child: Icon(
-                  Icons.skip_previous_rounded,
-                  size: 32,
-                  color: theme.primaryText,
-                ),
-              ),
-              GlassTapScale(
-                onTap: () {
-                  controller.hapticTap();
-                  controller.mediaPlayPause();
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    color: theme.accent,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: theme.accent.withValues(alpha: 0.28),
-                        blurRadius: 18,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                    size: 34,
-                    color: theme.background,
-                  ),
-                ),
-              ),
-              GlassTapScale(
-                onTap: () {
-                  controller.hapticTap();
-                  controller.mediaNext();
-                },
-                child: Icon(
-                  Icons.skip_next_rounded,
-                  size: 32,
-                  color: theme.primaryText,
-                ),
-              ),
-              GlassTapScale(
-                onTap: () {
-                  controller.hapticTap();
-                  controller.mediaFastForward();
-                },
-                child: Icon(
-                  Icons.forward_10_rounded,
-                  size: 24,
-                  color: theme.secondaryText,
-                ),
-              ),
-            ],
-          ),
+          ],
         ],
       ),
     );
@@ -395,14 +571,12 @@ class _TimelinePainter extends CustomPainter {
     }
   }
 
-  /// Sleek Apple Music-inspired plain pill bar that expands subtly on scrub
   void _paintAppleBar(Canvas canvas, Size size) {
     final midY = size.height / 2;
-    final barHeight = dragging ? 11.0 : 6.0;
+    final barHeight = dragging ? 10.5 : 6.0;
     final radius = Radius.circular(barHeight / 2);
     final fillW = (progress * size.width).clamp(barHeight, size.width);
 
-    // Base translucent capsule track
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(0, midY - barHeight / 2, size.width, barHeight),
@@ -411,7 +585,6 @@ class _TimelinePainter extends CustomPainter {
       Paint()..color = unplayedColor,
     );
 
-    // Soft ambient glow behind active fill
     if (active) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -424,7 +597,6 @@ class _TimelinePainter extends CustomPainter {
       );
     }
 
-    // Active filled capsule
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(0, midY - barHeight / 2, fillW, barHeight),
@@ -434,7 +606,6 @@ class _TimelinePainter extends CustomPainter {
     );
   }
 
-  /// Classic audio waveform or symmetrical mirror studio wave
   void _paintWaveform(Canvas canvas, Size size, {required bool symmetric}) {
     if (bars.isEmpty) return;
     final count = bars.length;
@@ -452,7 +623,7 @@ class _TimelinePainter extends CustomPainter {
       final maxH = symmetric ? size.height * 0.92 : size.height * 0.80;
       final h = (bars[i] * maxH * ripple).clamp(4.0, size.height);
       final x = i * slot + (slot - barW) / 2;
-      final top = symmetric ? midY - h / 2 : size.height - h - 4;
+      final top = symmetric ? midY - h / 2 : size.height - h - 3;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(x, top, barW, h),
@@ -463,17 +634,16 @@ class _TimelinePainter extends CustomPainter {
     }
 
     canvas.drawLine(
-      Offset(headX, 3),
-      Offset(headX, size.height - 3),
+      Offset(headX, 2),
+      Offset(headX, size.height - 2),
       Paint()
         ..color = playheadColor
         ..strokeWidth = 2.0
         ..strokeCap = StrokeCap.round,
     );
-    canvas.drawCircle(Offset(headX, 4), 3.0, Paint()..color = playheadColor);
+    canvas.drawCircle(Offset(headX, 3.5), 3.0, Paint()..color = playheadColor);
   }
 
-  /// Minimal editorial dot-pulse timeline
   void _paintDotLine(Canvas canvas, Size size) {
     final midY = size.height / 2;
     const dotCount = 26;
@@ -486,9 +656,9 @@ class _TimelinePainter extends CustomPainter {
       final played = frac <= progress;
       final nearHead = (frac - progress).abs() < 0.08;
       final r = nearHead
-          ? (dragging ? 4.6 : 3.8)
+          ? (dragging ? 4.4 : 3.6)
           : played
-              ? 2.8
+              ? 2.7
               : 2.0;
       canvas.drawCircle(
         Offset(x, midY),
@@ -499,7 +669,7 @@ class _TimelinePainter extends CustomPainter {
 
     canvas.drawCircle(
       Offset(headX, midY),
-      dragging ? 7.5 : 5.6,
+      dragging ? 7.2 : 5.4,
       Paint()..color = playheadColor,
     );
   }
@@ -510,6 +680,7 @@ class _TimelinePainter extends CustomPainter {
         oldDelegate.progress != progress ||
         oldDelegate.pulsePhase != pulsePhase ||
         oldDelegate.dragging != dragging ||
-        oldDelegate.playedColor != playedColor;
+        oldDelegate.playedColor != playedColor ||
+        oldDelegate.bars != bars;
   }
 }

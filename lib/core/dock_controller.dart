@@ -164,7 +164,7 @@ class DockController extends ChangeNotifier {
   DateTime _now = DateTime.now();
   BatterySnapshot _battery = const BatterySnapshot(level: 100, isCharging: false);
   PermissionSnapshot _permissions = const PermissionSnapshot();
-  bool _mediaPlaying = false;
+  MediaPlaybackInfo _media = const MediaPlaybackInfo();
 
   List<ScheduleEvent> _tasks = [
     const ScheduleEvent(
@@ -205,6 +205,7 @@ class DockController extends ChangeNotifier {
 
   Timer? _tickTimer;
   Timer? _pollTimer;
+  StreamSubscription<Map<dynamic, dynamic>>? _mediaSub;
   bool _disposed = false;
 
   // Getters
@@ -227,7 +228,8 @@ class DockController extends ChangeNotifier {
   DateTime get now => _now;
   BatterySnapshot get battery => _battery;
   PermissionSnapshot get permissions => _permissions;
-  bool get mediaPlaying => _mediaPlaying;
+  MediaPlaybackInfo get media => _media;
+  bool get mediaPlaying => _media.isPlaying;
 
   List<ScheduleEvent> get tasks => List.unmodifiable(_tasks);
   List<CalendarEntry> get customEvents => List.unmodifiable(_customEvents);
@@ -299,6 +301,12 @@ class DockController extends ChangeNotifier {
     await _loadState();
     _ensureStatsDayCurrent();
     _recomputePomodoroClock();
+
+    _mediaSub = _bridge.mediaEventStream().listen((event) {
+      _media = MediaPlaybackInfo.fromMap(event, previous: _media);
+      _safeNotify();
+    });
+
     await refreshSystemState();
 
     _tickTimer?.cancel();
@@ -348,10 +356,12 @@ class DockController extends ChangeNotifier {
   Future<void> refreshSystemState() async {
     final bat = await _bridge.getBattery();
     final perms = await _bridge.getPermissions();
-    final musicActive = await _bridge.isMusicActive();
     _battery = bat;
     _permissions = perms;
-    _mediaPlaying = musicActive;
+
+    if (perms.notificationListenerGranted) {
+      await _bridge.mediaRefresh();
+    }
 
     if (perms.calendarGranted) {
       final raw = await _bridge.fetchCalendarEvents();
@@ -594,17 +604,47 @@ class DockController extends ChangeNotifier {
     _safeNotify();
   }
 
-  // Zero-permission AudioManager media controls
+  // Real MediaSession transport controls with AudioManager fallback
   Future<void> mediaPlayPause() async {
-    _mediaPlaying = !_mediaPlaying;
+    _media = _media.copyWith(
+      isPlaying: !_media.isPlaying,
+      positionMs: _media.currentEstimatedPositionMs(),
+      syncedAtEpochMs: DateTime.now().millisecondsSinceEpoch,
+    );
     _safeNotify();
     await _bridge.mediaPlayPause();
   }
 
   Future<void> mediaNext() => _bridge.mediaNext();
   Future<void> mediaPrevious() => _bridge.mediaPrevious();
-  Future<void> mediaRewind() => _bridge.mediaRewind();
-  Future<void> mediaFastForward() => _bridge.mediaFastForward();
+  Future<void> mediaRewind() => mediaSkipByMs(-10000);
+  Future<void> mediaFastForward() => mediaSkipByMs(10000);
+  Future<void> mediaRefresh() => _bridge.mediaRefresh();
+
+  Future<void> mediaSeekTo(int positionMs) async {
+    final clamped = _media.durationMs > 0
+        ? positionMs.clamp(0, _media.durationMs)
+        : positionMs.clamp(0, 1 << 30);
+    _media = _media.copyWith(
+      positionMs: clamped,
+      syncedAtEpochMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    _safeNotify();
+    await _bridge.mediaSeekTo(clamped);
+  }
+
+  Future<void> mediaSkipByMs(int deltaMs) async {
+    final base = _media.currentEstimatedPositionMs();
+    final target = _media.durationMs > 0
+        ? (base + deltaMs).clamp(0, _media.durationMs)
+        : (base + deltaMs).clamp(0, 1 << 30);
+    _media = _media.copyWith(
+      positionMs: target,
+      syncedAtEpochMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    _safeNotify();
+    await _bridge.mediaSkipByMs(deltaMs);
+  }
 
   // Vibration motor controls
   void setAlarmVibrateEnabled(bool value) {
@@ -1111,6 +1151,7 @@ class DockController extends ChangeNotifier {
     _disposed = true;
     _tickTimer?.cancel();
     _pollTimer?.cancel();
+    _mediaSub?.cancel();
     super.dispose();
   }
 }

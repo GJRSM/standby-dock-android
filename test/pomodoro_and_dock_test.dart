@@ -132,12 +132,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 450));
       await tester.pump();
       expect(find.text('NOW PLAYING'), findsOneWidget);
-      expect(find.text('APPLE BAR'), findsOneWidget);
+      expect(find.text('Grant Media Access'), findsOneWidget);
 
-      // Cycle timeline style to Waveform
+      // Cycle timeline style chip from Apple Bar -> Waveform
       await tester.tap(find.text('Apple Bar'));
       await tester.pump();
-      expect(find.text('WAVEFORM'), findsOneWidget);
+      expect(find.text('Waveform'), findsOneWidget);
 
       // Auto-hide lower tab bar after idle timeout
       await tester.pump(const Duration(milliseconds: 2400));

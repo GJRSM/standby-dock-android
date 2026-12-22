@@ -1,7 +1,7 @@
 name: standby_dock
 description: "Material You & Liquid Glass StandBy Dock bedside display for Android with Pomodoro Focus slideshow, live media controls, calendar sync, and alarms."
 publish_to: 'none'
-version: 1.5.1+2007
+version: 1.6.0+2008
 
 environment:
   sdk: ^3.14.0

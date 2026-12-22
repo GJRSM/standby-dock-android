@@ -26,6 +26,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.util.Calendar
 import java.util.Date
@@ -34,10 +35,17 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val BRIDGE_CHANNEL = "com.standby.dock/native_bridge"
         private const val MEDIA_CONTROLS_CHANNEL = "com.standby.dock/media_controls"
+        private const val MEDIA_EVENTS_CHANNEL = "com.standby.dock/media_events"
         private const val PREFS_NAME = "standby_dock_prefs"
     }
 
     private var pendingAlarmRing: Map<String, Any>? = null
+    private var mediaEventSink: EventChannel.EventSink? = null
+
+    override fun onResume() {
+        super.onResume()
+        StandByMediaListener.requestRebindIfAllowed(this)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -215,27 +223,42 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        // Zero-permission system media transport via AudioManager media keys
+        // Real MediaSession transport controls with AudioManager fallback
         MethodChannel(messenger, MEDIA_CONTROLS_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "playPause" -> {
-                    dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                    StandByMediaListener.playPause(this)
                     result.success(true)
                 }
                 "next" -> {
-                    dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+                    StandByMediaListener.next(this)
                     result.success(true)
                 }
                 "previous" -> {
-                    dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                    StandByMediaListener.previous(this)
+                    result.success(true)
+                }
+                "seekTo" -> {
+                    val posMs = call.argument<Number>("positionMs")?.toLong() ?: 0L
+                    StandByMediaListener.seekTo(this, posMs)
+                    result.success(true)
+                }
+                "skipByMs" -> {
+                    val deltaMs = call.argument<Number>("deltaMs")?.toLong() ?: 10_000L
+                    StandByMediaListener.skipByMs(this, deltaMs)
                     result.success(true)
                 }
                 "rewind" -> {
-                    dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_REWIND)
+                    StandByMediaListener.skipByMs(this, -10_000L)
                     result.success(true)
                 }
                 "fastForward" -> {
-                    dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
+                    StandByMediaListener.skipByMs(this, 10_000L)
+                    result.success(true)
+                }
+                "refresh" -> {
+                    StandByMediaListener.requestRebindIfAllowed(this)
+                    StandByMediaListener.refreshNow(forceArt = true)
                     result.success(true)
                 }
                 "isMusicActive" -> {
@@ -245,16 +268,29 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
-    }
 
-    private fun dispatchMediaKey(keyCode: Int) {
-        try {
-            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val time = SystemClock.uptimeMillis()
-            am.dispatchMediaKeyEvent(KeyEvent(time, time, KeyEvent.ACTION_DOWN, keyCode, 0))
-            am.dispatchMediaKeyEvent(KeyEvent(time, time, KeyEvent.ACTION_UP, keyCode, 0))
-        } catch (_: Exception) {
-        }
+        EventChannel(messenger, MEDIA_EVENTS_CHANNEL).setStreamHandler(
+            object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    mediaEventSink = events
+                    StandByMediaListener.listener = { snapshot ->
+                        runOnUiThread {
+                            try {
+                                mediaEventSink?.success(snapshot)
+                            } catch (_: Exception) {
+                            }
+                        }
+                    }
+                    StandByMediaListener.requestRebindIfAllowed(this@MainActivity)
+                    events?.success(StandByMediaListener.lastSnapshot)
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    StandByMediaListener.listener = null
+                    mediaEventSink = null
+                }
+            }
+        )
     }
 
     private fun applyImmersive(enabled: Boolean) {
@@ -282,6 +318,7 @@ class MainActivity : FlutterActivity() {
 
     private fun readPermissions(): Map<String, Boolean> {
         val overlay = Settings.canDrawOverlays(this)
+        val notifListener = StandByMediaListener.isPermissionGranted(this)
         val calendar = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALENDAR) ==
             PackageManager.PERMISSION_GRANTED
         val exactAlarm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -297,6 +334,7 @@ class MainActivity : FlutterActivity() {
         }
         return mapOf(
             "overlayGranted" to overlay,
+            "notificationListenerGranted" to notifListener,
             "calendarGranted" to calendar,
             "exactAlarmGranted" to exactAlarm,
             "notificationsGranted" to notifications
@@ -311,6 +349,9 @@ class MainActivity : FlutterActivity() {
                     Uri.parse("package:$packageName")
                 )
                 startActivity(intent)
+            }
+            "notification_listener" -> {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }
             "calendar" -> {
                 ActivityCompat.requestPermissions(
