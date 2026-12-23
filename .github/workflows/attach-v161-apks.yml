@@ -1,0 +1,31 @@
+name: Attach Signed v1.6.1 APKs
+
+on:
+  push:
+    branches:
+      - release-upload-v161
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify APK checksums
+        run: |
+          echo "55c3b74bdd5f34539e8a988939464b218975a3d4e37d24de9a88b60637a69f5f  apks/Standby_DockGJRSM-v1.6.1-arm64.apk" | sha256sum -c -
+          echo "4a14b3a787485f1b2eeb98cbb9d131f98952aedca80a7cd4dcd503eeb18d49f3  apks/Standby_DockGJRSM-v1.6.1-armv7.apk" | sha256sum -c -
+          echo "ed101e40ac005c5dca5ffa199fc3ec1a9e15008b4257e3a855f3c203d9809c34  apks/Standby_DockGJRSM-v1.5.1-sideload-arm64.apk" | sha256sum -c -
+          echo "b9a0678c552ee740f9954e27c6bcf4db610aa3fe00f852f15bcec6f07738471c  apks/Standby_DockGJRSM-v1.5.1-sideload-armv7.apk" | sha256sum -c -
+      - name: Upload APKs to v1.6.1 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v1.6.1 \
+            apks/Standby_DockGJRSM-v1.6.1-arm64.apk \
+            apks/Standby_DockGJRSM-v1.6.1-armv7.apk \
+            apks/Standby_DockGJRSM-v1.5.1-sideload-arm64.apk \
+            apks/Standby_DockGJRSM-v1.5.1-sideload-armv7.apk \
+            --clobber
