@@ -10,9 +10,11 @@ class AlarmsWidget extends StatefulWidget {
   const AlarmsWidget({
     super.key,
     required this.controller,
+    this.overlayBarVisible = false,
   });
 
   final DockController controller;
+  final bool overlayBarVisible;
 
   @override
   State<AlarmsWidget> createState() => _AlarmsWidgetState();
@@ -65,7 +67,10 @@ class _AlarmsWidgetState extends State<AlarmsWidget> {
                   }
                 },
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: controller.alarmVibrateEnabled
                         ? theme.accent.withValues(alpha: 0.16)
@@ -148,8 +153,9 @@ class _AlarmsWidgetState extends State<AlarmsWidget> {
                               border: Border.all(
                                 color: alarm.enabled
                                     ? theme.accent.withValues(alpha: 0.45)
-                                    : theme.surfaceBorder
-                                        .withValues(alpha: 0.3),
+                                    : theme.surfaceBorder.withValues(
+                                        alpha: 0.3,
+                                      ),
                               ),
                             ),
                             child: Row(
@@ -193,8 +199,9 @@ class _AlarmsWidgetState extends State<AlarmsWidget> {
                                     child: Icon(
                                       Icons.delete_outline_rounded,
                                       size: 16,
-                                      color: theme.secondaryText
-                                          .withValues(alpha: 0.78),
+                                      color: theme.secondaryText.withValues(
+                                        alpha: 0.78,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -215,15 +222,20 @@ class _AlarmsWidgetState extends State<AlarmsWidget> {
                   ),
           ),
           const SizedBox(height: 4),
-          Text(
-            controller.alarmVibrateEnabled
-                ? 'VIBRATE: ${controller.alarmVibrationPattern.label.toUpperCase()} • TAP TO EDIT'
-                : 'VIBRATE: OFF • TAP TO EDIT',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 9.5,
-              letterSpacing: 1.4,
-              color: theme.secondaryText.withValues(alpha: 0.75),
+          AnimatedOpacity(
+            opacity: widget.overlayBarVisible ? 0.0 : 1.0,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: Text(
+              controller.alarmVibrateEnabled
+                  ? 'VIBRATE: ${controller.alarmVibrationPattern.label.toUpperCase()} • TAP TO EDIT'
+                  : 'VIBRATE: OFF • TAP TO EDIT',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 9.5,
+                letterSpacing: 1.4,
+                color: theme.secondaryText.withValues(alpha: 0.75),
+              ),
             ),
           ),
         ],
@@ -231,10 +243,7 @@ class _AlarmsWidgetState extends State<AlarmsWidget> {
     );
   }
 
-  Future<void> _pickAlarm(
-    BuildContext context, {
-    AlarmItem? existing,
-  }) async {
+  Future<void> _pickAlarm(BuildContext context, {AlarmItem? existing}) async {
     final controller = widget.controller;
     final picked = await showTimePicker(
       context: context,
@@ -289,11 +298,7 @@ class _AlarmsWidgetState extends State<AlarmsWidget> {
             ),
             onPressed: () {
               if (existing == null) {
-                controller.addAlarm(
-                  picked.hour,
-                  picked.minute,
-                  labelCtrl.text,
-                );
+                controller.addAlarm(picked.hour, picked.minute, labelCtrl.text);
               } else {
                 controller.updateAlarm(
                   existing.copyWith(

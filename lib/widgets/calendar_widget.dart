@@ -24,9 +24,11 @@ class CalendarWidget extends StatefulWidget {
   const CalendarWidget({
     super.key,
     required this.controller,
+    this.overlayBarVisible = false,
   });
 
   final DockController controller;
+  final bool overlayBarVisible;
 
   @override
   State<CalendarWidget> createState() => _CalendarWidgetState();
@@ -128,9 +130,15 @@ class _CalendarWidgetState extends State<CalendarWidget> {
               ),
               const SizedBox(width: 6),
               GlassTapScale(
-                onTap: () => _openDaySheet(context, DateTime(_year, _month, now.day.clamp(1, daysInMonth))),
+                onTap: () => _openDaySheet(
+                  context,
+                  DateTime(_year, _month, now.day.clamp(1, daysInMonth)),
+                ),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: theme.accent.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(12),
@@ -187,7 +195,8 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                         return const Expanded(child: SizedBox());
                       }
                       final cellDate = DateTime(_year, _month, dayNum);
-                      final isToday = cellDate.year == now.year &&
+                      final isToday =
+                          cellDate.year == now.year &&
                           cellDate.month == now.month &&
                           cellDate.day == now.day;
                       final entries = controller.eventsForDate(cellDate);
@@ -230,7 +239,8 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                                 child: entries.isEmpty
                                     ? null
                                     : Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         children: entries.take(3).map((e) {
                                           return Container(
                                             width: 4,
@@ -260,22 +270,33 @@ class _CalendarWidgetState extends State<CalendarWidget> {
             ),
           ),
           const SizedBox(height: 4),
-          // Subtle bottom hint / next event today
-          GestureDetector(
-            onTap: () => _openDaySheet(context, DateTime(now.year, now.month, now.day)),
-            child: Text(
-              todayEvents.isNotEmpty
-                  ? 'Today: ${todayEvents.first.title} • ${todayEvents.first.formattedTime(use24Hour: controller.use24Hour)}'
-                  : 'Tap any date to add events, occasions & reminders',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 10.5,
-                color: todayEvents.isNotEmpty
-                    ? theme.accentSecondary
-                    : theme.secondaryText.withValues(alpha: 0.72),
-                fontWeight: FontWeight.w500,
+          // Subtle bottom hint / next event today (fades smoothly while floating bar is shown)
+          IgnorePointer(
+            ignoring: widget.overlayBarVisible,
+            child: AnimatedOpacity(
+              opacity: widget.overlayBarVisible ? 0.0 : 1.0,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: GestureDetector(
+                onTap: () => _openDaySheet(
+                  context,
+                  DateTime(now.year, now.month, now.day),
+                ),
+                child: Text(
+                  todayEvents.isNotEmpty
+                      ? 'Today: ${todayEvents.first.title} • ${todayEvents.first.formattedTime(use24Hour: controller.use24Hour)}'
+                      : 'Tap any date to add events, occasions & reminders',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: todayEvents.isNotEmpty
+                        ? theme.accentSecondary
+                        : theme.secondaryText.withValues(alpha: 0.72),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ),
             ),
           ),
@@ -289,19 +310,14 @@ class _CalendarWidgetState extends State<CalendarWidget> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _CalendarDaySheet(
-        controller: widget.controller,
-        date: date,
-      ),
+      builder: (_) =>
+          _CalendarDaySheet(controller: widget.controller, date: date),
     );
   }
 }
 
 class _CalendarDaySheet extends StatefulWidget {
-  const _CalendarDaySheet({
-    required this.controller,
-    required this.date,
-  });
+  const _CalendarDaySheet({required this.controller, required this.date});
 
   final DockController controller;
   final DateTime date;
@@ -314,8 +330,18 @@ class _CalendarDaySheetState extends State<_CalendarDaySheet> {
   final Set<String> _shreddingIds = <String>{};
 
   static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
 
   @override
@@ -346,7 +372,11 @@ class _CalendarDaySheetState extends State<_CalendarDaySheet> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.event_note_rounded, color: theme.accent, size: 20),
+                    Icon(
+                      Icons.event_note_rounded,
+                      color: theme.accent,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -362,7 +392,10 @@ class _CalendarDaySheetState extends State<_CalendarDaySheet> {
                     GlassTapScale(
                       onTap: () => _openEditor(context),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
                         decoration: BoxDecoration(
                           color: theme.accent,
                           borderRadius: BorderRadius.circular(14),
@@ -386,7 +419,10 @@ class _CalendarDaySheetState extends State<_CalendarDaySheet> {
                     child: Text(
                       'Nothing scheduled yet — add an event, occasion, function, or reminder.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: theme.secondaryText, fontSize: 12.5),
+                      style: TextStyle(
+                        color: theme.secondaryText,
+                        fontSize: 12.5,
+                      ),
                     ),
                   )
                 else
@@ -409,11 +445,16 @@ class _CalendarDaySheetState extends State<_CalendarDaySheet> {
                             controller.removeCalendarEntry(entry.id);
                           },
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: 0.24),
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: color.withValues(alpha: 0.35)),
+                              border: Border.all(
+                                color: color.withValues(alpha: 0.35),
+                              ),
                             ),
                             child: Row(
                               children: [
@@ -428,7 +469,8 @@ class _CalendarDaySheetState extends State<_CalendarDaySheet> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         entry.title,
@@ -527,7 +569,9 @@ class _CalendarDaySheetState extends State<_CalendarDaySheet> {
                           selectedColor: c.withValues(alpha: 0.25),
                           labelStyle: TextStyle(
                             fontSize: 11.5,
-                            color: active ? theme.primaryText : theme.secondaryText,
+                            color: active
+                                ? theme.primaryText
+                                : theme.secondaryText,
                           ),
                           onSelected: (_) => setLocal(() => selectedType = t),
                         );
@@ -546,7 +590,11 @@ class _CalendarDaySheetState extends State<_CalendarDaySheet> {
                               setLocal(() => selectedTime = picked);
                             }
                           },
-                          icon: Icon(Icons.schedule_rounded, size: 16, color: theme.accent),
+                          icon: Icon(
+                            Icons.schedule_rounded,
+                            size: 16,
+                            color: theme.accent,
+                          ),
                           label: Text(
                             selectedTime.format(ctx),
                             style: TextStyle(color: theme.primaryText),
@@ -557,31 +605,40 @@ class _CalendarDaySheetState extends State<_CalendarDaySheet> {
                     const SizedBox(height: 6),
                     Text(
                       'Reminder Notification',
-                      style: TextStyle(fontSize: 11.5, color: theme.secondaryText),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: theme.secondaryText,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: <int?, String>{
-                        null: 'Off',
-                        0: 'At time',
-                        15: '15m before',
-                        60: '1h before',
-                        1440: '1d before',
-                      }.entries.map((kv) {
-                        final selected = reminderBefore == kv.key;
-                        return ChoiceChip(
-                          label: Text(kv.value),
-                          selected: selected,
-                          selectedColor: theme.accent.withValues(alpha: 0.24),
-                          labelStyle: TextStyle(
-                            fontSize: 11,
-                            color: selected ? theme.primaryText : theme.secondaryText,
-                          ),
-                          onSelected: (_) => setLocal(() => reminderBefore = kv.key),
-                        );
-                      }).toList(),
+                      children:
+                          <int?, String>{
+                            null: 'Off',
+                            0: 'At time',
+                            15: '15m before',
+                            60: '1h before',
+                            1440: '1d before',
+                          }.entries.map((kv) {
+                            final selected = reminderBefore == kv.key;
+                            return ChoiceChip(
+                              label: Text(kv.value),
+                              selected: selected,
+                              selectedColor: theme.accent.withValues(
+                                alpha: 0.24,
+                              ),
+                              labelStyle: TextStyle(
+                                fontSize: 11,
+                                color: selected
+                                    ? theme.primaryText
+                                    : theme.secondaryText,
+                              ),
+                              onSelected: (_) =>
+                                  setLocal(() => reminderBefore = kv.key),
+                            );
+                          }).toList(),
                     ),
                     const SizedBox(height: 8),
                     TextField(
@@ -598,7 +655,10 @@ class _CalendarDaySheetState extends State<_CalendarDaySheet> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
-                  child: Text('Cancel', style: TextStyle(color: theme.secondaryText)),
+                  child: Text(
+                    'Cancel',
+                    style: TextStyle(color: theme.secondaryText),
+                  ),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(

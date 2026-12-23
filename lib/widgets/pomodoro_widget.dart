@@ -24,9 +24,11 @@ class PomodoroWidget extends StatelessWidget {
   const PomodoroWidget({
     super.key,
     required this.controller,
+    this.overlayBarVisible = false,
   });
 
   final DockController controller;
+  final bool overlayBarVisible;
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +72,10 @@ class PomodoroWidget extends StatelessWidget {
                   ),
                 ),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: phaseColor.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(12),
@@ -134,7 +139,10 @@ class PomodoroWidget extends StatelessWidget {
             GestureDetector(
               onTap: controller.clearPomodoroNotice,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: phaseColor.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(10),
@@ -142,8 +150,11 @@ class PomodoroWidget extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.notifications_active_rounded,
-                        size: 13, color: phaseColor),
+                    Icon(
+                      Icons.notifications_active_rounded,
+                      size: 13,
+                      color: phaseColor,
+                    ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
@@ -157,8 +168,11 @@ class PomodoroWidget extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Icon(Icons.close_rounded,
-                        size: 13, color: theme.secondaryText),
+                    Icon(
+                      Icons.close_rounded,
+                      size: 13,
+                      color: theme.secondaryText,
+                    ),
                   ],
                 ),
               ),
@@ -170,10 +184,9 @@ class PomodoroWidget extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final compact = constraints.maxWidth < 330;
-                final ringSize = math.min(
-                  constraints.maxHeight - 4,
-                  compact ? 128.0 : 156.0,
-                ).clamp(96.0, 170.0);
+                final ringSize = math
+                    .min(constraints.maxHeight - 4, compact ? 128.0 : 156.0)
+                    .clamp(96.0, 170.0);
 
                 final ringWidget = SizedBox(
                   width: ringSize,
@@ -185,7 +198,9 @@ class PomodoroWidget extends StatelessWidget {
                         size: Size(ringSize, ringSize),
                         painter: _PomodoroRingPainter(
                           progress: controller.pomodoroProgress,
-                          trackColor: theme.surfaceBorder.withValues(alpha: 0.30),
+                          trackColor: theme.surfaceBorder.withValues(
+                            alpha: 0.30,
+                          ),
                           progressColor: phaseColor,
                           running: running,
                         ),
@@ -251,7 +266,9 @@ class PomodoroWidget extends StatelessWidget {
                               onTap: () => controller.selectPomodoroPhase(p),
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 220),
-                                padding: const EdgeInsets.symmetric(vertical: 5),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 5,
+                                ),
                                 decoration: BoxDecoration(
                                   color: selected
                                       ? c.withValues(alpha: 0.24)
@@ -260,8 +277,9 @@ class PomodoroWidget extends StatelessWidget {
                                   border: Border.all(
                                     color: selected
                                         ? c.withValues(alpha: 0.65)
-                                        : theme.surfaceBorder
-                                            .withValues(alpha: 0.35),
+                                        : theme.surfaceBorder.withValues(
+                                            alpha: 0.35,
+                                          ),
                                   ),
                                 ),
                                 child: Text(
@@ -426,38 +444,46 @@ class PomodoroWidget extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          // Footer session alternation indicator
-          GestureDetector(
-            onTap: () => showPomodoroSettingsSheet(context, controller),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.swap_horiz_rounded,
-                  size: 13,
-                  color: theme.secondaryText,
-                ),
-                const SizedBox(width: 5),
-                Expanded(
-                  child: Text(
-                    '${settings.focusMinutes}m / ${settings.shortBreakMinutes}m / ${settings.longBreakMinutes}m • ${settings.sessionsBeforeLongBreak}x • ${settings.autoAlternate ? 'Auto-alternate' : 'Manual'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10.5,
+          // Footer session alternation indicator (fades smoothly while floating bar is shown)
+          IgnorePointer(
+            ignoring: overlayBarVisible,
+            child: AnimatedOpacity(
+              opacity: overlayBarVisible ? 0.0 : 1.0,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: GestureDetector(
+                onTap: () => showPomodoroSettingsSheet(context, controller),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.swap_horiz_rounded,
+                      size: 13,
                       color: theme.secondaryText,
-                      fontWeight: FontWeight.w500,
                     ),
-                  ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        '${settings.focusMinutes}m / ${settings.shortBreakMinutes}m / ${settings.longBreakMinutes}m • ${settings.sessionsBeforeLongBreak}x • ${settings.autoAlternate ? 'Auto-alternate' : 'Manual'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: theme.secondaryText,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      'Edit',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: phaseColor,
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  'Edit',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: phaseColor,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ],
@@ -626,228 +652,232 @@ class _PomodoroSettingsSheetState extends State<_PomodoroSettingsSheet> {
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
           child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.timelapse_rounded, color: theme.accent, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Pomodoro Session Settings',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: theme.primaryText,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(Icons.close_rounded, color: theme.secondaryText),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'QUICK ALTERNATION PRESETS',
-              style: TextStyle(
-                fontSize: 10,
-                letterSpacing: 1.6,
-                fontWeight: FontWeight.w700,
-                color: theme.secondaryText,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: PomodoroPreset.defaults.map((preset) {
-                final isMatch = _draft.focusMinutes == preset.focusMinutes &&
-                    _draft.shortBreakMinutes == preset.shortBreakMinutes &&
-                    _draft.longBreakMinutes == preset.longBreakMinutes &&
-                    _draft.sessionsBeforeLongBreak ==
-                        preset.sessionsBeforeLongBreak;
-                return GlassTapScale(
-                  onTap: () {
-                    setState(() {
-                      _draft = _draft.copyWith(
-                        focusMinutes: preset.focusMinutes,
-                        shortBreakMinutes: preset.shortBreakMinutes,
-                        longBreakMinutes: preset.longBreakMinutes,
-                        sessionsBeforeLongBreak:
-                            preset.sessionsBeforeLongBreak,
-                      );
-                    });
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isMatch
-                          ? theme.accent.withValues(alpha: 0.22)
-                          : Colors.white.withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: isMatch ? theme.accent : theme.surfaceBorder,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.timelapse_rounded, color: theme.accent, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Pomodoro Session Settings',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: theme.primaryText,
                       ),
                     ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          preset.name,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: theme.primaryText,
-                          ),
-                        ),
-                        Text(
-                          preset.summary,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: theme.secondaryText,
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 16),
-            _StepperRow(
-              label: 'Focus Duration',
-              valueLabel: '${_draft.focusMinutes} min',
-              accent: theme.accent,
-              theme: theme,
-              onDecrement: () => setState(() {
-                _draft = _draft.copyWith(
-                  focusMinutes:
-                      _draft.focusMinutes > 5 ? _draft.focusMinutes - 5 : _draft.focusMinutes - 1,
-                );
-              }),
-              onIncrement: () => setState(() {
-                _draft = _draft.copyWith(
-                  focusMinutes:
-                      _draft.focusMinutes < 5 ? _draft.focusMinutes + 1 : _draft.focusMinutes + 5,
-                );
-              }),
-            ),
-            _StepperRow(
-              label: 'Short Break',
-              valueLabel: '${_draft.shortBreakMinutes} min',
-              accent: theme.breakAccent,
-              theme: theme,
-              onDecrement: () => setState(() {
-                _draft = _draft.copyWith(
-                  shortBreakMinutes: _draft.shortBreakMinutes - 1,
-                );
-              }),
-              onIncrement: () => setState(() {
-                _draft = _draft.copyWith(
-                  shortBreakMinutes: _draft.shortBreakMinutes + 1,
-                );
-              }),
-            ),
-            _StepperRow(
-              label: 'Long Break',
-              valueLabel: '${_draft.longBreakMinutes} min',
-              accent: theme.longBreakAccent,
-              theme: theme,
-              onDecrement: () => setState(() {
-                _draft = _draft.copyWith(
-                  longBreakMinutes: _draft.longBreakMinutes - 5,
-                );
-              }),
-              onIncrement: () => setState(() {
-                _draft = _draft.copyWith(
-                  longBreakMinutes: _draft.longBreakMinutes + 5,
-                );
-              }),
-            ),
-            _StepperRow(
-              label: 'Focus Rounds Before Long Break',
-              valueLabel: '${_draft.sessionsBeforeLongBreak} sessions',
-              accent: theme.accentSecondary,
-              theme: theme,
-              onDecrement: () => setState(() {
-                _draft = _draft.copyWith(
-                  sessionsBeforeLongBreak: _draft.sessionsBeforeLongBreak - 1,
-                );
-              }),
-              onIncrement: () => setState(() {
-                _draft = _draft.copyWith(
-                  sessionsBeforeLongBreak: _draft.sessionsBeforeLongBreak + 1,
-                );
-              }),
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              activeThumbColor: theme.accent,
-              title: Text(
-                'Auto-alternate sessions',
-                style: TextStyle(color: theme.primaryText, fontSize: 13.5),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: Icon(Icons.close_rounded, color: theme.secondaryText),
+                  ),
+                ],
               ),
-              subtitle: Text(
-                'Automatically start the next break or focus block',
-                style: TextStyle(color: theme.secondaryText, fontSize: 11),
-              ),
-              value: _draft.autoAlternate,
-              onChanged: (v) =>
-                  setState(() => _draft = _draft.copyWith(autoAlternate: v)),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              activeThumbColor: theme.accent,
-              title: Text(
-                'Chime & vibrate on switch',
-                style: TextStyle(color: theme.primaryText, fontSize: 13.5),
-              ),
-              value: _draft.soundAndVibrate,
-              onChanged: (v) =>
-                  setState(() => _draft = _draft.copyWith(soundAndVibrate: v)),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              activeThumbColor: theme.accent,
-              title: Text(
-                'Stay on Pomodoro while running',
-                style: TextStyle(color: theme.primaryText, fontSize: 13.5),
-              ),
-              subtitle: Text(
-                'Pauses automatic slideshow cycling during active sessions',
-                style: TextStyle(color: theme.secondaryText, fontSize: 11),
-              ),
-              value: _draft.pinSlideWhileRunning,
-              onChanged: (v) => setState(
-                () => _draft = _draft.copyWith(pinSlideWhileRunning: v),
-              ),
-            ),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.accent,
-                foregroundColor: theme.background,
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+              const SizedBox(height: 8),
+              Text(
+                'QUICK ALTERNATION PRESETS',
+                style: TextStyle(
+                  fontSize: 10,
+                  letterSpacing: 1.6,
+                  fontWeight: FontWeight.w700,
+                  color: theme.secondaryText,
                 ),
               ),
-              onPressed: _apply,
-              child: const Text(
-                'Save Session Settings',
-                style: TextStyle(fontWeight: FontWeight.w800),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: PomodoroPreset.defaults.map((preset) {
+                  final isMatch =
+                      _draft.focusMinutes == preset.focusMinutes &&
+                      _draft.shortBreakMinutes == preset.shortBreakMinutes &&
+                      _draft.longBreakMinutes == preset.longBreakMinutes &&
+                      _draft.sessionsBeforeLongBreak ==
+                          preset.sessionsBeforeLongBreak;
+                  return GlassTapScale(
+                    onTap: () {
+                      setState(() {
+                        _draft = _draft.copyWith(
+                          focusMinutes: preset.focusMinutes,
+                          shortBreakMinutes: preset.shortBreakMinutes,
+                          longBreakMinutes: preset.longBreakMinutes,
+                          sessionsBeforeLongBreak:
+                              preset.sessionsBeforeLongBreak,
+                        );
+                      });
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isMatch
+                            ? theme.accent.withValues(alpha: 0.22)
+                            : Colors.white.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isMatch ? theme.accent : theme.surfaceBorder,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            preset.name,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: theme.primaryText,
+                            ),
+                          ),
+                          Text(
+                            preset.summary,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: theme.secondaryText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
               ),
-            ),
-          ],
-        ),
+              const SizedBox(height: 16),
+              _StepperRow(
+                label: 'Focus Duration',
+                valueLabel: '${_draft.focusMinutes} min',
+                accent: theme.accent,
+                theme: theme,
+                onDecrement: () => setState(() {
+                  _draft = _draft.copyWith(
+                    focusMinutes: _draft.focusMinutes > 5
+                        ? _draft.focusMinutes - 5
+                        : _draft.focusMinutes - 1,
+                  );
+                }),
+                onIncrement: () => setState(() {
+                  _draft = _draft.copyWith(
+                    focusMinutes: _draft.focusMinutes < 5
+                        ? _draft.focusMinutes + 1
+                        : _draft.focusMinutes + 5,
+                  );
+                }),
+              ),
+              _StepperRow(
+                label: 'Short Break',
+                valueLabel: '${_draft.shortBreakMinutes} min',
+                accent: theme.breakAccent,
+                theme: theme,
+                onDecrement: () => setState(() {
+                  _draft = _draft.copyWith(
+                    shortBreakMinutes: _draft.shortBreakMinutes - 1,
+                  );
+                }),
+                onIncrement: () => setState(() {
+                  _draft = _draft.copyWith(
+                    shortBreakMinutes: _draft.shortBreakMinutes + 1,
+                  );
+                }),
+              ),
+              _StepperRow(
+                label: 'Long Break',
+                valueLabel: '${_draft.longBreakMinutes} min',
+                accent: theme.longBreakAccent,
+                theme: theme,
+                onDecrement: () => setState(() {
+                  _draft = _draft.copyWith(
+                    longBreakMinutes: _draft.longBreakMinutes - 5,
+                  );
+                }),
+                onIncrement: () => setState(() {
+                  _draft = _draft.copyWith(
+                    longBreakMinutes: _draft.longBreakMinutes + 5,
+                  );
+                }),
+              ),
+              _StepperRow(
+                label: 'Focus Rounds Before Long Break',
+                valueLabel: '${_draft.sessionsBeforeLongBreak} sessions',
+                accent: theme.accentSecondary,
+                theme: theme,
+                onDecrement: () => setState(() {
+                  _draft = _draft.copyWith(
+                    sessionsBeforeLongBreak: _draft.sessionsBeforeLongBreak - 1,
+                  );
+                }),
+                onIncrement: () => setState(() {
+                  _draft = _draft.copyWith(
+                    sessionsBeforeLongBreak: _draft.sessionsBeforeLongBreak + 1,
+                  );
+                }),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeThumbColor: theme.accent,
+                title: Text(
+                  'Auto-alternate sessions',
+                  style: TextStyle(color: theme.primaryText, fontSize: 13.5),
+                ),
+                subtitle: Text(
+                  'Automatically start the next break or focus block',
+                  style: TextStyle(color: theme.secondaryText, fontSize: 11),
+                ),
+                value: _draft.autoAlternate,
+                onChanged: (v) =>
+                    setState(() => _draft = _draft.copyWith(autoAlternate: v)),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeThumbColor: theme.accent,
+                title: Text(
+                  'Chime & vibrate on switch',
+                  style: TextStyle(color: theme.primaryText, fontSize: 13.5),
+                ),
+                value: _draft.soundAndVibrate,
+                onChanged: (v) => setState(
+                  () => _draft = _draft.copyWith(soundAndVibrate: v),
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeThumbColor: theme.accent,
+                title: Text(
+                  'Stay on Pomodoro while running',
+                  style: TextStyle(color: theme.primaryText, fontSize: 13.5),
+                ),
+                subtitle: Text(
+                  'Pauses automatic slideshow cycling during active sessions',
+                  style: TextStyle(color: theme.secondaryText, fontSize: 11),
+                ),
+                value: _draft.pinSlideWhileRunning,
+                onChanged: (v) => setState(
+                  () => _draft = _draft.copyWith(pinSlideWhileRunning: v),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: theme.accent,
+                  foregroundColor: theme.background,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                onPressed: _apply,
+                child: const Text(
+                  'Save Session Settings',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

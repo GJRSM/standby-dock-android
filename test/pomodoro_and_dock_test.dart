@@ -108,6 +108,29 @@ void main() {
       await tester.pump();
       expect(find.text('POMODORO FOCUS'), findsOneWidget);
 
+      // While the floating nav bar is initially visible, the Pomodoro footer fades out
+      AnimatedOpacity footerOpacity() {
+        return tester.widget<AnimatedOpacity>(
+          find.ancestor(
+            of: find.text('Edit'),
+            matching: find.byType(AnimatedOpacity),
+          ).first,
+        );
+      }
+
+      expect(footerOpacity().opacity, 0.0);
+
+      // After idle timeout, floating bar hides and Pomodoro footer fades cleanly back in
+      await tester.pump(const Duration(milliseconds: 2400));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(footerOpacity().opacity, 1.0);
+
+      // Bring bar back by tapping or scrolling the slideshow
+      await tester.drag(find.text('POMODORO FOCUS'), const Offset(-30, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(footerOpacity().opacity, 0.0);
+
       await tester.tap(find.text('Tasks'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));

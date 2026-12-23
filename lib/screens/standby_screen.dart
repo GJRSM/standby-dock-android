@@ -15,10 +15,7 @@ import 'alarm_ring_screen.dart';
 import 'home_settings_screen.dart';
 
 class StandByScreen extends StatefulWidget {
-  const StandByScreen({
-    super.key,
-    required this.controller,
-  });
+  const StandByScreen({super.key, required this.controller});
 
   final DockController controller;
 
@@ -145,11 +142,15 @@ class _StandByScreenState extends State<StandByScreen>
 
         final theme = controller.theme;
         final minute = controller.now.minute;
-        final dx = controller.pixelShiftEnabled ? ((minute % 5) - 2) * 1.4 : 0.0;
-        final dy =
-            controller.pixelShiftEnabled ? (((minute ~/ 2) % 3) - 1) * 1.4 : 0.0;
+        final dx = controller.pixelShiftEnabled
+            ? ((minute % 5) - 2) * 1.4
+            : 0.0;
+        final dy = controller.pixelShiftEnabled
+            ? (((minute ~/ 2) % 3) - 1) * 1.4
+            : 0.0;
 
-        final overrideGlow = controller.pomodoroRunning &&
+        final overrideGlow =
+            controller.pomodoroRunning &&
                 controller.activeSlideIndex == WidgetSlide.pomodoro.index
             ? pomodoroPhaseColor(theme, controller.pomodoroPhase)
             : null;
@@ -232,8 +233,9 @@ class _StandByScreenState extends State<StandByScreen>
                                             theme,
                                             controller.pomodoroPhase,
                                           ).withValues(alpha: 0.18),
-                                          borderRadius:
-                                              BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                         ),
                                         child: Text(
                                           controller.pomodoroFormattedTime,
@@ -257,8 +259,9 @@ class _StandByScreenState extends State<StandByScreen>
                                     size: 15,
                                     color: controller.battery.isCharging
                                         ? theme.breakAccent
-                                        : theme.secondaryText
-                                            .withValues(alpha: 0.8),
+                                        : theme.secondaryText.withValues(
+                                            alpha: 0.8,
+                                          ),
                                   ),
                                   const SizedBox(width: 3),
                                   Text(
@@ -289,8 +292,9 @@ class _StandByScreenState extends State<StandByScreen>
                                       child: Icon(
                                         Icons.tune_rounded,
                                         size: 18,
-                                        color: theme.primaryText
-                                            .withValues(alpha: 0.85),
+                                        color: theme.primaryText.withValues(
+                                          alpha: 0.85,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -308,8 +312,7 @@ class _StandByScreenState extends State<StandByScreen>
                                     // Left Bay: 6 Swipable Clocks
                                     Expanded(
                                       flex: 5,
-                                      child:
-                                          NotificationListener<ScrollNotification>(
+                                      child: NotificationListener<ScrollNotification>(
                                         onNotification: _onScrollNotification,
                                         child: PageView.builder(
                                           controller: _clockPageCtrl,
@@ -329,21 +332,24 @@ class _StandByScreenState extends State<StandByScreen>
                                                 controller: _clockPageCtrl,
                                                 index: index,
                                                 child: Padding(
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                    horizontal: 6,
-                                                    vertical: 4,
-                                                  ),
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 4,
+                                                      ),
                                                   child: ClockFacesWidget(
-                                                    face: ClockFace.values[index],
+                                                    face:
+                                                        ClockFace.values[index],
                                                     now: controller.now,
                                                     theme: theme,
                                                     use24Hour:
                                                         controller.use24Hour,
-                                                    batteryLevel:
-                                                        controller.battery.level,
+                                                    batteryLevel: controller
+                                                        .battery
+                                                        .level,
                                                     isCharging: controller
-                                                        .battery.isCharging,
+                                                        .battery
+                                                        .isCharging,
                                                   ),
                                                 ),
                                               ),
@@ -356,8 +362,7 @@ class _StandByScreenState extends State<StandByScreen>
                                     // Right Bay: Spacious Swipable Slideshow
                                     Expanded(
                                       flex: 6,
-                                      child:
-                                          NotificationListener<ScrollNotification>(
+                                      child: NotificationListener<ScrollNotification>(
                                         onNotification: _onScrollNotification,
                                         child: PageView.builder(
                                           controller: _slidePageCtrl,
@@ -378,6 +383,8 @@ class _StandByScreenState extends State<StandByScreen>
                                               case WidgetSlide.pomodoro:
                                                 slideWidget = PomodoroWidget(
                                                   controller: controller,
+                                                  overlayBarVisible:
+                                                      _barsVisible,
                                                 );
                                               case WidgetSlide.agenda:
                                                 slideWidget = AgendaWidget(
@@ -386,6 +393,8 @@ class _StandByScreenState extends State<StandByScreen>
                                               case WidgetSlide.calendar:
                                                 slideWidget = CalendarWidget(
                                                   controller: controller,
+                                                  overlayBarVisible:
+                                                      _barsVisible,
                                                 );
                                               case WidgetSlide.media:
                                                 slideWidget = MediaPlayerWidget(
@@ -394,6 +403,8 @@ class _StandByScreenState extends State<StandByScreen>
                                               case WidgetSlide.alarms:
                                                 slideWidget = AlarmsWidget(
                                                   controller: controller,
+                                                  overlayBarVisible:
+                                                      _barsVisible,
                                                 );
                                             }
                                             return RepaintBoundary(
@@ -413,20 +424,22 @@ class _StandByScreenState extends State<StandByScreen>
                                 Positioned(
                                   left: 0,
                                   right: 0,
-                                  bottom: 4,
+                                  bottom: 6,
                                   child: IgnorePointer(
                                     ignoring: !_barsVisible,
                                     child: AnimatedSlide(
                                       offset: _barsVisible
                                           ? Offset.zero
                                           : const Offset(0, 0.7),
-                                      duration:
-                                          const Duration(milliseconds: 300),
+                                      duration: const Duration(
+                                        milliseconds: 300,
+                                      ),
                                       curve: Curves.easeOutCubic,
                                       child: AnimatedOpacity(
                                         opacity: _barsVisible ? 1.0 : 0.0,
-                                        duration:
-                                            const Duration(milliseconds: 280),
+                                        duration: const Duration(
+                                          milliseconds: 280,
+                                        ),
                                         child: Row(
                                           children: [
                                             Expanded(
@@ -437,7 +450,8 @@ class _StandByScreenState extends State<StandByScreen>
                                                 children: List.generate(
                                                   ClockFace.values.length,
                                                   (idx) {
-                                                    final selected = idx ==
+                                                    final selected =
+                                                        idx ==
                                                         controller
                                                             .clockFaceIndex;
                                                     return AnimatedContainer(
@@ -445,23 +459,24 @@ class _StandByScreenState extends State<StandByScreen>
                                                         milliseconds: 220,
                                                       ),
                                                       curve: Curves.easeOutBack,
-                                                      margin: const EdgeInsets
-                                                          .symmetric(
-                                                        horizontal: 3,
-                                                      ),
+                                                      margin:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 3,
+                                                          ),
                                                       width: selected ? 18 : 5,
                                                       height: 4.5,
                                                       decoration: BoxDecoration(
                                                         borderRadius:
-                                                            BorderRadius
-                                                                .circular(3),
+                                                            BorderRadius.circular(
+                                                              3,
+                                                            ),
                                                         color: selected
                                                             ? theme.accent
                                                             : theme
-                                                                .secondaryText
-                                                                .withValues(
-                                                                alpha: 0.35,
-                                                              ),
+                                                                  .secondaryText
+                                                                  .withValues(
+                                                                    alpha: 0.35,
+                                                                  ),
                                                       ),
                                                     );
                                                   },
@@ -473,26 +488,39 @@ class _StandByScreenState extends State<StandByScreen>
                                               flex: 6,
                                               child: Center(
                                                 child: Container(
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                    horizontal: 10,
-                                                    vertical: 4,
-                                                  ),
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 10,
+                                                        vertical: 4,
+                                                      ),
                                                   decoration: BoxDecoration(
                                                     color: theme.background
                                                         .withValues(
-                                                      alpha: 0.84,
-                                                    ),
+                                                          alpha: 0.96,
+                                                        ),
                                                     borderRadius:
                                                         BorderRadius.circular(
-                                                      16,
-                                                    ),
+                                                          16,
+                                                        ),
                                                     border: Border.all(
                                                       color: theme.surfaceBorder
                                                           .withValues(
-                                                        alpha: 0.65,
-                                                      ),
+                                                            alpha: 0.78,
+                                                          ),
                                                     ),
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                        color: Colors.black
+                                                            .withValues(
+                                                              alpha: 0.55,
+                                                            ),
+                                                        blurRadius: 18,
+                                                        offset: const Offset(
+                                                          0,
+                                                          6,
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
                                                   child: Row(
                                                     mainAxisSize:
@@ -500,9 +528,11 @@ class _StandByScreenState extends State<StandByScreen>
                                                     children: List.generate(
                                                       WidgetSlide.values.length,
                                                       (idx) {
-                                                        final slide = WidgetSlide
-                                                            .values[idx];
-                                                        final selected = idx ==
+                                                        final slide =
+                                                            WidgetSlide
+                                                                .values[idx];
+                                                        final selected =
+                                                            idx ==
                                                             controller
                                                                 .activeSlideIndex;
                                                         return GlassTapScale(
@@ -510,37 +540,35 @@ class _StandByScreenState extends State<StandByScreen>
                                                               _jumpToSlide(idx),
                                                           child: Padding(
                                                             padding:
-                                                                const EdgeInsets
-                                                                    .symmetric(
-                                                              horizontal: 7,
-                                                              vertical: 2,
-                                                            ),
-                                                            child:
-                                                                AnimatedDefaultTextStyle(
+                                                                const EdgeInsets.symmetric(
+                                                                  horizontal: 7,
+                                                                  vertical: 2,
+                                                                ),
+                                                            child: AnimatedDefaultTextStyle(
                                                               duration:
                                                                   const Duration(
-                                                                milliseconds:
-                                                                    200,
-                                                              ),
+                                                                    milliseconds:
+                                                                        200,
+                                                                  ),
                                                               style: TextStyle(
                                                                 fontSize: 10.5,
                                                                 letterSpacing:
                                                                     0.5,
                                                                 fontWeight:
                                                                     selected
-                                                                        ? FontWeight
-                                                                            .w700
-                                                                        : FontWeight
-                                                                            .w500,
+                                                                    ? FontWeight
+                                                                          .w700
+                                                                    : FontWeight
+                                                                          .w500,
                                                                 color: selected
                                                                     ? theme
-                                                                        .accent
+                                                                          .accent
                                                                     : theme
-                                                                        .secondaryText
-                                                                        .withValues(
-                                                                        alpha:
-                                                                            0.65,
-                                                                      ),
+                                                                          .secondaryText
+                                                                          .withValues(
+                                                                            alpha:
+                                                                                0.65,
+                                                                          ),
                                                               ),
                                                               child: Text(
                                                                 slide
@@ -596,17 +624,15 @@ class _ElasticPageItem extends StatelessWidget {
       builder: (context, child) {
         double delta = 0;
         if (controller.position.haveDimensions) {
-          delta = (controller.page ?? controller.initialPage.toDouble()) - index;
+          delta =
+              (controller.page ?? controller.initialPage.toDouble()) - index;
         }
         final dist = delta.abs().clamp(0.0, 1.0);
         final scale = 1.0 - (dist * 0.05);
         final opacity = (1.0 - (dist * 0.25)).clamp(0.7, 1.0);
         return Transform.scale(
           scale: scale,
-          child: Opacity(
-            opacity: opacity,
-            child: child,
-          ),
+          child: Opacity(opacity: opacity, child: child),
         );
       },
       child: child,

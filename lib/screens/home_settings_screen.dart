@@ -61,7 +61,7 @@ class HomeSettingsScreen extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  'v1.6.0 • Live Media Art & Sync',
+                                  'v1.6.1 • Clean Floating Nav & Media Sync',
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     color: theme.secondaryText,
