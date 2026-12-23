@@ -2,6 +2,24 @@
 
 An iOS StandBy-inspired smart dock and bedside display for Android built with **Flutter** and native Kotlin platform bridges (`com.standby.dock`). Crafted for calm, spacious OLED desk docking in **Claude Warm**, **Full Black**, and 5 additional tactile themes.
 
+## Screenshots
+
+| Analog Watch & Live Now Playing | Split-Flap Flip Clock & Pomodoro |
+|---|---|
+| ![Analog Watch and Live Now Playing](docs/screenshots/01-analog-now-playing-live.jpg) | ![Split-Flap Flip Clock and Pomodoro Focus](docs/screenshots/02-flip-clock-pomodoro.jpg) |
+
+| Pomodoro Focus & Slideshow Bar | Activities & Statistics |
+|---|---|
+| ![Analog Watch and Pomodoro with Navigation Bar](docs/screenshots/03-analog-pomodoro-nav.jpg) | ![Pomodoro Statistics](docs/screenshots/04-pomodoro-statistics.jpg) |
+
+| Pomodoro Session Settings | Vibration Control & Developer Insight |
+|---|---|
+| ![Pomodoro Session Settings](docs/screenshots/05-pomodoro-settings.jpg) | ![Settings Vibration and Developer Insight](docs/screenshots/06-settings-vibration-dev.jpg) |
+
+| Now Playing Ready State | |
+|---|---|
+| ![Analog Watch and Now Playing Idle](docs/screenshots/07-analog-now-playing-idle.jpg) | |
+
 ## Key Features (v1.6.0)
 - **Pomodoro Focus Slideshow + Activities & Statistics:**
   - Animated ring gauge with **Focus → Short Break → Long Break** alternation presets (**Classic**, **Deep Work**, **Sprint**, **Study**) and custom steppers.
